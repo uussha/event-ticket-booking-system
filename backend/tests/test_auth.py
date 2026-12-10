@@ -135,6 +135,24 @@ def test_login_returns_a_valid_jwt(client, session_factory, existing_user_id):
         assert password_hash not in str(payload)
 
 
+@pytest.mark.parametrize("is_admin", [False, True], ids=["customer", "admin"])
+def test_login_returns_the_authenticated_users_public_details(client, session_factory, is_admin):
+    with session_factory.begin() as session:
+        user = User(email=EMAIL, password_hash=PasswordHash.recommended().hash(PASSWORD), is_admin=is_admin)
+        session.add(user)
+        session.flush()
+        user_id = user.id
+
+    response = client.post("/api/auth/login", json=CREDENTIALS)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["user"] == {"id": user_id, "email": EMAIL, "is_admin": is_admin}
+    assert body["token_type"] == "bearer"
+    claims = jwt.decode(body["access_token"], JWT_SECRET, algorithms=["HS256"])
+    assert claims["sub"] == str(user_id)
+
+
 @pytest.mark.parametrize(
     "credentials",
     [{**CREDENTIALS, "password": "wrong-password"}, {**CREDENTIALS, "email": "other@example.com"}],
