@@ -1,6 +1,6 @@
-# Event Ticket Booking System
+# EventHub
 
-An Incubyte assessment project for browsing events and booking tickets. The planned stack is FastAPI, SQLAlchemy, SQLite, React, Vite, and Tailwind CSS.
+An Incubyte Event Ticket Booking System assessment project built with FastAPI, SQLAlchemy, SQLite, React, Vite, and Tailwind CSS.
 
 ## Backend setup
 
@@ -29,7 +29,7 @@ An independent run of the booking and cancellation GREEN commit (`59964d0`) from
 
 ### Reproduce the backend reports
 
-The [coverage report](docs/reports/backend-coverage.txt) includes line and branch measurements for `backend/app`. The [Pytest XML report](docs/reports/backend-pytest.xml) records the individual test results from the same run. The XML omits the workstation hostname.
+The committed [coverage report](docs/reports/backend-coverage.txt) and [Pytest XML report](docs/reports/backend-pytest.xml) record the backend review before the login profile was added. The coverage report measures lines and branches in `backend/app`. The XML omits the workstation hostname. Run the commands below to measure the current checkout.
 
 From the repository root in PowerShell, run the following commands.
 
@@ -72,6 +72,27 @@ All six checks passed against the local FastAPI server.
 | `POST /api/auth/login` | Log in with an incorrect password | `401 Unauthorized` |
 | `GET /api/events` | Send a request without a token | `401 Unauthorized` |
 | `POST /api/events` | Send a request with a normal user's token | `403 Forbidden` |
+
+## Run the frontend
+
+Start FastAPI using the commands above. In a second PowerShell terminal, run the following from the repository root. The frontend was verified with Node.js 24.13.0 and npm 11.6.2.
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open `http://localhost:5173`. Vite forwards `/api` requests to FastAPI at `http://127.0.0.1:8000`. Set `$env:EVENTHUB_API_TARGET` before starting Vite if FastAPI uses a different address. For a production deployment, serve the built SPA with a same-origin `/api` proxy and an `index.html` fallback for frontend routes.
+
+From `frontend/`, run the Vitest suite and build the production files.
+
+```powershell
+npm.cmd test
+npm.cmd run build
+```
+
+Registration and sign-in are connected to FastAPI. EventHub stores the signed-in session in the current browser tab and redirects to sign-in when the token expires. Sign-out clears that tab's session. Explore Events, My Bookings, and Admin Dashboard are protected page shells for the next implementation stage.
 
 ## Create an admin account
 
@@ -144,7 +165,7 @@ Each booking or cancellation commits the inventory and booking record together. 
 - Login returns `access_token`, `token_type`, and a `user` object with `id`, `email`, and `is_admin`. The app uses this profile to display the relevant navigation. The API checks the role in SQLite on every admin request and returns `403` when access is denied.
 - Tokens expire after 30 minutes and have no refresh endpoint. A `401` means the request needs a valid sign-in.
 - Search can include events that have already started. Use `starts_at` and `seats_available` to disable booking, and use `starts_at` and booking `status` to determine when cancellation is available. Refresh inventory after a booking, cancellation, or availability conflict.
-- The backend does not configure CORS. Browser development on a separate origin needs a Vite proxy or an explicit CORS configuration. Documented application errors use `detail` as a string, and `422` validation responses use an array of field errors.
+- Documented application errors use `detail` as a string, and `422` validation responses use an array of field errors.
 
 ## Preserving Codex sessions
 
@@ -152,4 +173,4 @@ On this Windows setup, Codex saves each thread as a `rollout-*.jsonl` file under
 
 ## My AI Usage
 
-I used ChatGPT for planning and guidance. OpenAI Codex helped review the assessment, check dependencies, and set up the repository. I also used Codex to draft and run RED tests, implement and review the authentication, event, and booking APIs, and generate the backend reports. Complete session exports belong in `prompts/`. This section will be updated with a reflection before submission.
+I used ChatGPT for planning and guidance. OpenAI Codex helped review the assessment, check dependencies, and set up the repository. I also used Codex to draft and run RED tests, implement and review the backend APIs, generate the backend reports, and build and test the EventHub authentication UI. Complete session exports belong in `prompts/`. This section will be updated with a reflection before submission.
