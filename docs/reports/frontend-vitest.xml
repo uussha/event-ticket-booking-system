@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="53" failures="0" errors="0" time="19.1353287">
+    <testsuite name="src/test/admin.test.jsx" timestamp="2026-12-10T20:20:55.441Z" tests="11" failures="0" errors="0" skipped="0" time="5.8760673">
+        <testcase classname="src/test/admin.test.jsx" name="Admin Dashboard &gt; loads upcoming event details and management actions with the admin token" time="0.3706795">
+        </testcase>
+        <testcase classname="src/test/admin.test.jsx" name="Admin Dashboard &gt; shows an error, retries the list, and handles an empty list" time="0.1324779">
+        </testcase>
+        <testcase classname="src/test/admin.test.jsx" name="Admin Dashboard &gt; keeps a customer using the direct admin URL out of management" time="0.1134679">
+        </testcase>
+        <testcase classname="src/test/admin.test.jsx" name="Admin Dashboard &gt; validates required event fields, price precision, and whole nonnegative seats" time="0.6308263">
+        </testcase>
+        <testcase classname="src/test/admin.test.jsx" name="Admin Dashboard &gt; creates an event with a local date converted to UTC and a decimal-string price, then reloads" time="1.3884049">
+        </testcase>
+        <testcase classname="src/test/admin.test.jsx" name="Admin Dashboard &gt; displays a duplicate-code conflict without losing entered values" time="1.2877036">
+        </testcase>
+        <testcase classname="src/test/admin.test.jsx" name="Admin Dashboard &gt; prefills local edit values and sends the seat version without truncating the unchanged timestamp" time="0.4385308">
+        </testcase>
+        <testcase classname="src/test/admin.test.jsx" name="Admin Dashboard &gt; refreshes stale inventory, then uses the refreshed seat version on the next edit" time="0.3714851">
+        </testcase>
+        <testcase classname="src/test/admin.test.jsx" name="Admin Dashboard &gt; requires confirmation before deleting and refreshes after deletion" time="0.3686934">
+        </testcase>
+        <testcase classname="src/test/admin.test.jsx" name="Admin Dashboard &gt; explains a booking-history conflict and keeps the event visible" time="0.21784">
+        </testcase>
+        <testcase classname="src/test/admin.test.jsx" name="Admin Dashboard &gt; validates seats, sends one positive integer request, and refreshes inventory" time="0.5543545">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/test/api.test.js" timestamp="2026-12-10T20:20:55.445Z" tests="5" failures="0" errors="0" skipped="0" time="0.0101654">
+        <testcase classname="src/test/api.test.js" name="API client &gt; sends JSON and a bearer token to the same-origin API" time="0.0059142">
+        </testcase>
+        <testcase classname="src/test/api.test.js" name="API client &gt; returns no data for a 204 response" time="0.0004501">
+        </testcase>
+        <testcase classname="src/test/api.test.js" name="API client &gt; preserves a conflict message and status" time="0.0012855">
+        </testcase>
+        <testcase classname="src/test/api.test.js" name="API client &gt; maps FastAPI validation details to form fields" time="0.0007586">
+        </testcase>
+        <testcase classname="src/test/api.test.js" name="API client &gt; explains a network failure" time="0.0004815">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/test/auth.test.jsx" timestamp="2026-12-10T20:20:55.446Z" tests="15" failures="0" errors="0" skipped="0" time="6.1674187">
+        <testcase classname="src/test/auth.test.jsx" name="EventHub access and navigation &gt; requires sign-in for /events" time="0.2438043">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub access and navigation &gt; requires sign-in for /bookings" time="0.0424835">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub access and navigation &gt; requires sign-in for /admin" time="0.0610476">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub access and navigation &gt; signs in a customer, shows customer navigation, and restores the session on reload" time="0.946756">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub access and navigation &gt; shows and opens admin navigation for an authenticated admin" time="0.8805231">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub access and navigation &gt; keeps a signed-in customer out of a direct admin URL" time="0.0400262">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub access and navigation &gt; signs out and clears the stored session" time="0.0812702">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub access and navigation &gt; redirects an expired stored session with an explanation" time="0.0337189">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub access and navigation &gt; redirects when a token expires while the user is on a protected page" time="0.036978">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub access and navigation &gt; redirects on a protected API 401 even before the local expiry time" time="0.0859344">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub account forms &gt; disables sign-in while the request is pending" time="0.8260606">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub account forms &gt; displays an incorrect-password error without treating it as session expiry" time="0.8157699">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub account forms &gt; validates registration before submitting invalid values" time="0.5130991">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub account forms &gt; registers an account and sends the user to sign-in" time="0.7815187">
+        </testcase>
+        <testcase classname="src/test/auth.test.jsx" name="EventHub account forms &gt; displays a duplicate-email error and keeps registration available" time="0.7765797">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/test/events.test.jsx" timestamp="2026-12-10T20:20:55.449Z" tests="4" failures="0" errors="0" skipped="0" time="0.6586212">
+        <testcase classname="src/test/events.test.jsx" name="Explore Events &gt; displays the upcoming events from the authenticated API with their required details" time="0.3574304">
+        </testcase>
+        <testcase classname="src/test/events.test.jsx" name="Explore Events &gt; labels sold-out and already-started events separately" time="0.1006032">
+        </testcase>
+        <testcase classname="src/test/events.test.jsx" name="Explore Events &gt; shows a loading state followed by a useful empty state" time="0.0637782">
+        </testcase>
+        <testcase classname="src/test/events.test.jsx" name="Explore Events &gt; shows API errors and retries the event request" time="0.1350503">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/test/my-bookings.test.jsx" timestamp="2026-12-10T20:20:55.450Z" tests="7" failures="0" errors="0" skipped="0" time="1.5580457">
+        <testcase classname="src/test/my-bookings.test.jsx" name="My Bookings &gt; loads the caller’s bookings with event details, historical totals, dates and eligible actions" time="0.4244595">
+        </testcase>
+        <testcase classname="src/test/my-bookings.test.jsx" name="My Bookings &gt; shows loading and a useful empty state" time="0.0472001">
+        </testcase>
+        <testcase classname="src/test/my-bookings.test.jsx" name="My Bookings &gt; shows a booking history error and lets the user retry" time="0.1155945">
+        </testcase>
+        <testcase classname="src/test/my-bookings.test.jsx" name="My Bookings &gt; asks before cancelling and makes no request when the user keeps the booking" time="0.2281">
+        </testcase>
+        <testcase classname="src/test/my-bookings.test.jsx" name="My Bookings &gt; cancels only once, reloads history, and fetches restored availability when returning to Explore" time="0.3322084">
+        </testcase>
+        <testcase classname="src/test/my-bookings.test.jsx" name="My Bookings &gt; explains a cancellation conflict and reloads the booking status" time="0.2149363">
+        </testcase>
+        <testcase classname="src/test/my-bookings.test.jsx" name="My Bookings &gt; keeps the confirmation open when a request fails and can be retried" time="0.1939851">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/test/search.test.jsx" timestamp="2026-12-10T20:20:55.451Z" tests="5" failures="0" errors="0" skipped="0" time="2.6575299">
+        <testcase classname="src/test/search.test.jsx" name="event search and filters &gt; combines all filters in one API request with inclusive local dates and exact prices" time="1.1702742">
+        </testcase>
+        <testcase classname="src/test/search.test.jsx" name="event search and filters &gt; rejects reversed ranges before sending a search" time="0.3695578">
+        </testcase>
+        <testcase classname="src/test/search.test.jsx" name="event search and filters &gt; rejects negative and fractional-cent prices before searching" time="0.3425516">
+        </testcase>
+        <testcase classname="src/test/search.test.jsx" name="event search and filters &gt; explains when no events match and clears filters back to upcoming events" time="0.4165133">
+        </testcase>
+        <testcase classname="src/test/search.test.jsx" name="event search and filters &gt; keeps the current results when a cleared search finishes late" time="0.357053">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/test/ticket-booking.test.jsx" timestamp="2026-12-10T20:20:55.452Z" tests="6" failures="0" errors="0" skipped="0" time="2.2074805">
+        <testcase classname="src/test/ticket-booking.test.jsx" name="ticket booking &gt; allows booking only on cards with seats and a future start time" time="0.3542545">
+        </testcase>
+        <testcase classname="src/test/ticket-booking.test.jsx" name="ticket booking &gt; rejects nonpositive, fractional, excessive, and missing quantities before a request" time="0.7937092">
+        </testcase>
+        <testcase classname="src/test/ticket-booking.test.jsx" name="ticket booking &gt; shows the exact estimate, submits once, and reloads seats after booking" time="0.2706594">
+        </testcase>
+        <testcase classname="src/test/ticket-booking.test.jsx" name="ticket booking &gt; shows an inventory conflict and refreshes the active search" time="0.3728891">
+        </testcase>
+        <testcase classname="src/test/ticket-booking.test.jsx" name="ticket booking &gt; keeps the dialog open and explains a failed booking outside an inventory conflict" time="0.2392257">
+        </testcase>
+        <testcase classname="src/test/ticket-booking.test.jsx" name="ticket booking &gt; dismisses the dialog with Escape and restores focus to the event button" time="0.1747">
+        </testcase>
+    </testsuite>
+</testsuites>
