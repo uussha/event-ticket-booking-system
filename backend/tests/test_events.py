@@ -1,10 +1,13 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta, timezone
+from threading import Barrier
 
 import jwt
 import pytest
 from fastapi.testclient import TestClient
 from pwdlib import PasswordHash
-from sqlalchemy import select
+from sqlalchemy import MetaData, URL, create_engine, inspect, select
+from sqlalchemy.exc import IntegrityError
 
 from backend.app.db import open_database
 from backend.app.main import create_app
@@ -436,3 +439,100 @@ def test_created_event_survives_reopening_the_sqlite_database(database_path, ses
     (event,) = response.json()
     assert event["id"] == event_id
     assert_event_details(event, event_data)
+
+
+def test_sqlite_rejects_duplicate_codes_without_the_api(seed_event):
+    seed_event()
+
+    with pytest.raises(IntegrityError):
+        seed_event()
+
+
+def test_existing_events_table_gains_a_unique_code_index(database_path, future_start):
+    legacy_table = Event.__table__.to_metadata(MetaData())
+    legacy_table.indexes.clear()
+    engine = create_engine(URL.create("sqlite", database=str(database_path)))
+    try:
+        with engine.begin() as connection:
+            legacy_table.create(connection)
+            connection.execute(
+                legacy_table.insert().values(
+                    event_code="EXISTING",
+                    name="Existing Event",
+                    venue="Main Hall",
+                    category="concert",
+                    starts_at=future_start.replace(tzinfo=None),
+                    ticket_price_cents=500,
+                    seats_available=30,
+                )
+            )
+
+        with open_database() as factory, factory() as session:
+            assert session.scalar(select(Event.event_code)) == "EXISTING"
+
+        assert any(
+            index["unique"] and index["column_names"] == ["event_code"]
+            for index in inspect(engine).get_indexes("events")
+        )
+    finally:
+        engine.dispose()
+
+
+def test_concurrent_seat_additions_all_persist(client, headers, session_factory, seed_event):
+    event_id = seed_event(seats_available=12)
+    amounts = [1, 2, 3, 4, 5, 6, 7, 8]
+    start = Barrier(len(amounts))
+
+    def add_seats(amount):
+        start.wait(timeout=10)
+        return client.post(f"/api/events/{event_id}/add-seats", json={"seats": amount}, headers=headers["admin"])
+
+    with ThreadPoolExecutor(max_workers=len(amounts)) as pool:
+        responses = list(pool.map(add_seats, amounts))
+
+    for response in responses:
+        assert response.status_code == 200, response.text
+    with session_factory() as session:
+        assert session.get(Event, event_id).seats_available == 12 + sum(amounts)
+
+
+def test_seat_addition_rejects_overflow_without_changing_availability(client, headers, session_factory, seed_event):
+    max_seats = 2**63 - 1
+    event_id = seed_event(seats_available=max_seats)
+
+    response = client.post(f"/api/events/{event_id}/add-seats", json={"seats": 1}, headers=headers["admin"])
+
+    assert response.status_code == 422, response.text
+    with session_factory() as session:
+        assert session.get(Event, event_id).seats_available == max_seats
+
+
+@pytest.mark.parametrize("bounds", ["dates", "prices"])
+def test_search_rejects_inverted_ranges(client, headers, future_start, bounds):
+    ranges = {
+        "dates": {"date_from": (future_start + timedelta(days=1)).isoformat(), "date_to": future_start.isoformat()},
+        "prices": {"min_price": "20.00", "max_price": "19.99"},
+    }
+
+    response = client.get("/api/events/search", params=ranges[bounds], headers=headers["customer"])
+
+    assert response.status_code == 422, response.text
+
+
+@pytest.mark.parametrize(
+    ("path", "method", "expected_statuses"),
+    [
+        ("/api/events", "get", {"200", "401"}),
+        ("/api/events/search", "get", {"200", "401", "422"}),
+        ("/api/events", "post", {"201", "401", "403", "409", "422"}),
+        ("/api/events/{event_id}", "put", {"200", "401", "403", "404", "409", "422"}),
+        ("/api/events/{event_id}", "delete", {"204", "401", "403", "404", "422"}),
+        ("/api/events/{event_id}/add-seats", "post", {"200", "401", "403", "404", "422"}),
+    ],
+)
+def test_openapi_documents_event_success_and_error_responses(client, path, method, expected_statuses):
+    schema = client.get("/openapi.json").json()
+
+    responses = schema["paths"][path][method]["responses"]
+    assert expected_statuses <= responses.keys()
+    assert "501" not in responses

@@ -1,5 +1,6 @@
 import getpass
 import warnings
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
@@ -49,7 +50,9 @@ def test_app_reopens_its_configured_database(database_path):
         assert claims["sub"] == str(user_id)
 
         headers = {"Authorization": f"Bearer {token}"}
-        assert client.get("/api/events", headers=headers).status_code == 501
+        upcoming = client.get("/api/events", headers=headers)
+        assert upcoming.status_code == 200, upcoming.text
+        assert upcoming.json() == []
         assert client.post("/api/events", headers=headers).status_code == 403
 
 
@@ -129,7 +132,18 @@ def test_admin_command_creates_one_admin_and_refuses_duplicates(database_path, m
         login = client.post("/api/auth/login", json={"email": EMAIL, "password": PASSWORD})
         assert login.status_code == 200, login.text
         headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
-        assert client.post("/api/events", headers=headers).status_code == 501
+        event = {
+            "event_code": "ADMIN-TEST",
+            "name": "Admin Test Concert",
+            "venue": "Main Hall",
+            "category": "concert",
+            "starts_at": (datetime.now(UTC) + timedelta(days=7)).isoformat(),
+            "ticket_price": "20.00",
+            "seats_available": 40,
+        }
+        created = client.post("/api/events", json=event, headers=headers)
+        assert created.status_code == 201, created.text
+        assert created.json()["event_code"] == event["event_code"]
 
 
 def test_admin_command_requires_matching_passwords(database_path, monkeypatch, capsys):

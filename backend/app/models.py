@@ -1,6 +1,10 @@
 from datetime import datetime
 
+from sqlalchemy import Index
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+SQLITE_INTEGER_MAX = 2**63 - 1
 
 
 class Base(DeclarativeBase):
@@ -27,3 +31,6 @@ class Event(Base):
     starts_at: Mapped[datetime]
     ticket_price_cents: Mapped[int]
     seats_available: Mapped[int]
+
+
+EVENT_CODE_INDEX = Index("ix_events_event_code", Event.event_code, unique=True)

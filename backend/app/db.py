@@ -7,8 +7,9 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy import URL, create_engine
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.schema import CreateIndex
 
-from .models import Base
+from .models import EVENT_CODE_INDEX, Base
 
 
 DEFAULT_DATABASE_PATH = Path(__file__).resolve().parents[1] / "booking.sqlite3"
@@ -19,7 +20,10 @@ def open_database() -> Iterator[sessionmaker[Session]]:
     path = os.environ.get("BOOKING_DATABASE_PATH", str(DEFAULT_DATABASE_PATH))
     engine = create_engine(URL.create("sqlite", database=path))
     try:
-        Base.metadata.create_all(engine)
+        with engine.begin() as connection:
+            Base.metadata.create_all(connection)
+            # Tables created before event management may not have the code index yet.
+            connection.execute(CreateIndex(EVENT_CODE_INDEX, if_not_exists=True))
         yield sessionmaker(engine)
     finally:
         engine.dispose()

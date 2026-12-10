@@ -12,7 +12,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-The tests cover backend setup, authentication, and the admin command. They use temporary SQLite databases.
+The tests cover backend setup, authentication, the admin command, and event management. They use temporary SQLite databases.
 
 If Pytest cannot access the Windows temporary directory, run `.\.venv\Scripts\python.exe -m pytest --basetemp .pytest_cache/setup-tmp` to keep its temporary files inside the project.
 
@@ -23,7 +23,7 @@ $testTemp = Join-Path $env:TEMP ("booking-tests-" + [guid]::NewGuid().ToString()
 .\.venv\Scripts\python.exe -m pytest --basetemp "$testTemp" -p no:cacheprovider -v
 ```
 
-## Run the authentication API
+## Run the API
 
 From the repository root, generate a JWT signing secret for the current PowerShell session and start the API.
 
@@ -32,7 +32,7 @@ $env:BOOKING_JWT_SECRET = .\.venv\Scripts\python.exe -c "import secrets; print(s
 .\.venv\Scripts\python.exe -m uvicorn backend.app.main:create_app --factory
 ```
 
-Open `http://127.0.0.1:8000/docs` to try registration and login. Both accept an email address and password as JSON. Registration requires at least 12 password characters. Login returns a bearer token valid for 30 minutes. Event endpoints currently check access and return `501` for authorized requests.
+Open `http://127.0.0.1:8000/docs` to try the API. Registration and login accept an email address and password as JSON. Registration requires at least 12 password characters. Login returns a bearer token valid for 30 minutes. Use that token to authorize requests to the event API.
 
 The API and admin command use `backend/booking.sqlite3` by default. Set `BOOKING_DATABASE_PATH` in both shells if you want to use a different SQLite file. Keep the signing secret outside Git. Generating a new secret invalidates previously issued tokens.
 
@@ -58,6 +58,37 @@ Run the command from an interactive PowerShell terminal. Enter an email address,
 ```
 
 Use an email address that has no existing account. Public registration always creates a normal user.
+
+## Event management API
+
+| Method and path | Access | Success response |
+|---|---|---|
+| `GET /api/events` | Signed in | `200` with upcoming events, including sold-out events |
+| `GET /api/events/search` | Signed in | `200` with matching events or `[]` |
+| `POST /api/events` | Admin | `201` with the created event |
+| `PUT /api/events/{event_id}` | Admin | `200` with the updated event |
+| `DELETE /api/events/{event_id}` | Admin | `204` with an empty body |
+| `POST /api/events/{event_id}/add-seats` | Admin | `200` with the event and its new seat count |
+
+Create and update accept a complete event body. Use a timezone-aware ISO 8601 timestamp and send the ticket price as a decimal string to preserve its exact value.
+
+```json
+{
+  "event_code": "RIVER-JAZZ",
+  "name": "Sunset Jazz",
+  "venue": "Riverside Hall",
+  "category": "concert",
+  "starts_at": "2030-06-01T18:00:00+05:30",
+  "ticket_price": "19.99",
+  "seats_available": 40
+}
+```
+
+Event responses include these fields plus `id`. The API returns timestamps in UTC and prices as decimal strings. SQLite stores each price in integer cents. To add seats, send `{"seats": 50}` with a positive whole number.
+
+Search matches stored events using any combination of `name`, `venue`, `category`, `date_from`, `date_to`, `min_price`, and `max_price`. Name and venue support partial matches. Category matches the full value. Date and price bounds are inclusive.
+
+The API returns `401` for missing or invalid tokens, `403` for admin operations attempted by normal users, `404` for unknown event IDs, `409` for duplicate event codes, and `422` for invalid inputs. Swagger documents the responses for each endpoint.
 
 ## Preserving Codex sessions
 

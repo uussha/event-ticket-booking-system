@@ -1,4 +1,18 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
+from decimal import Decimal
+from typing import Annotated, Self
+
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    SecretStr,
+    StringConstraints,
+    model_validator,
+)
+
+from .models import SQLITE_INTEGER_MAX
 
 
 class Credentials(BaseModel):
@@ -27,3 +41,51 @@ class TokenResponse(BaseModel):
 
 class ErrorResponse(BaseModel):
     detail: str
+
+
+EventText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+TicketPrice = Annotated[
+    Decimal, Field(ge=0, le=Decimal(SQLITE_INTEGER_MAX).scaleb(-2), decimal_places=2)
+]
+
+
+class EventDetails(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    event_code: EventText
+    name: EventText
+    venue: EventText
+    category: EventText
+    starts_at: AwareDatetime
+    ticket_price: TicketPrice
+    seats_available: int = Field(strict=True, ge=0, le=SQLITE_INTEGER_MAX)
+
+
+class EventResponse(EventDetails):
+    id: int
+
+
+class EventSearch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: EventText | None = None
+    venue: EventText | None = None
+    category: EventText | None = None
+    date_from: AwareDatetime | None = None
+    date_to: AwareDatetime | None = None
+    min_price: TicketPrice | None = None
+    max_price: TicketPrice | None = None
+
+    @model_validator(mode="after")
+    def validate_ranges(self) -> Self:
+        if self.date_from is not None and self.date_to is not None and self.date_from > self.date_to:
+            raise ValueError("date_from must be on or before date_to.")
+        if self.min_price is not None and self.max_price is not None and self.min_price > self.max_price:
+            raise ValueError("min_price must be less than or equal to max_price.")
+        return self
+
+
+class SeatAddition(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    seats: int = Field(strict=True, gt=0, le=SQLITE_INTEGER_MAX)
