@@ -30,3 +30,6 @@ dist/
 
 # Assessment handout
 /Event Ticket Booking System Incubyte Assessment.pdf
+
+# Browser-saved assets alongside the admin screenshot
+/docs/screenshots/admin-dashboard_files/
