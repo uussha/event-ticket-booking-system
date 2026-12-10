@@ -1,16 +1,46 @@
-from fastapi import FastAPI, HTTPException
+import os
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session, sessionmaker
 
+from .db import open_database
+from .routes.auth import router as auth_router
+from .security import require_admin, require_user
 
-def create_app(*, session_factory: sessionmaker[Session], jwt_secret: str) -> FastAPI:
-    app = FastAPI(title="Event Ticket Booking System")
-    app.state.session_factory = session_factory
+
+def create_app(
+    *, session_factory: sessionmaker[Session] | None = None, jwt_secret: str | None = None
+) -> FastAPI:
+    if jwt_secret is None:
+        jwt_secret = os.environ.get("BOOKING_JWT_SECRET", "")
+    if len(jwt_secret.strip().encode("utf-8")) < 32:
+        raise RuntimeError("Set BOOKING_JWT_SECRET to a random secret of at least 32 bytes.")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if session_factory is not None:
+            app.state.session_factory = session_factory
+            yield
+        else:
+            with open_database() as persistent_session_factory:
+                app.state.session_factory = persistent_session_factory
+                yield
+
+    app = FastAPI(title="Event Ticket Booking System", lifespan=lifespan)
     app.state.jwt_secret = jwt_secret
+    app.include_router(auth_router)
 
-    @app.post("/api/auth/register")
-    @app.post("/api/auth/login")
-    @app.get("/api/events")
-    @app.post("/api/events")
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # Leave submitted values such as passwords out of validation responses.
+        errors = [{key: error[key] for key in ("loc", "msg", "type")} for error in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": errors})
+
+    @app.get("/api/events", dependencies=[Depends(require_user)])
+    @app.post("/api/events", dependencies=[Depends(require_admin)])
     def not_implemented() -> None:
         raise HTTPException(status_code=501, detail="Not implemented")
 

@@ -12,9 +12,32 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-The tests currently check the backend dependencies. Application development will follow Red-Green-Refactor.
+The tests cover backend setup, authentication, and the admin command. They use temporary SQLite databases.
 
 If Pytest cannot access the Windows temporary directory, run `.\.venv\Scripts\python.exe -m pytest --basetemp .pytest_cache/setup-tmp` to keep its temporary files inside the project.
+
+## Run the authentication API
+
+From the repository root, generate a JWT signing secret for the current PowerShell session and start the API.
+
+```powershell
+$env:BOOKING_JWT_SECRET = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(32))"
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:create_app --factory
+```
+
+Open `http://127.0.0.1:8000/docs` to try registration and login. Both accept an email address and password as JSON. Registration requires at least 12 password characters. Login returns a bearer token valid for 30 minutes. Event endpoints currently check access and return `501` for authorized requests.
+
+The API and admin command use `backend/booking.sqlite3` by default. Set `BOOKING_DATABASE_PATH` in both shells if you want to use a different SQLite file. Keep the signing secret outside Git. Generating a new secret invalidates previously issued tokens.
+
+## Create an admin account
+
+Run the command from an interactive PowerShell terminal. Enter an email address, then enter and confirm a password at the hidden prompts.
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.app.create_admin
+```
+
+Use an email address that has no existing account. Public registration always creates a normal user.
 
 ## Preserving Codex sessions
 
