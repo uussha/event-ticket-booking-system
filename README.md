@@ -141,7 +141,7 @@ Each booking or cancellation commits the inventory and booking record together. 
 ## Frontend integration
 
 - Use `expected_seat_version` for absolute seat-count edits after inventory changes. On a stale version conflict, fetch the latest event from the list or search before retrying. The `PUT` body takes the editable event fields only.
-- Login returns a bearer token and its type. The token does not carry an admin role, and the API has no current-user profile endpoint. The frontend cannot determine admin status from login alone. The API checks the role in SQLite on every admin request and returns `403` when access is denied.
+- Login returns `access_token`, `token_type`, and a `user` object with `id`, `email`, and `is_admin`. The app uses this profile to display the relevant navigation. The API checks the role in SQLite on every admin request and returns `403` when access is denied.
 - Tokens expire after 30 minutes and have no refresh endpoint. A `401` means the request needs a valid sign-in.
 - Search can include events that have already started. Use `starts_at` and `seats_available` to disable booking, and use `starts_at` and booking `status` to determine when cancellation is available. Refresh inventory after a booking, cancellation, or availability conflict.
 - The backend does not configure CORS. Browser development on a separate origin needs a Vite proxy or an explicit CORS configuration. Documented application errors use `detail` as a string, and `422` validation responses use an array of field errors.

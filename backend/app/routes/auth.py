@@ -37,4 +37,7 @@ def login(credentials: Credentials, request: Request, session: DatabaseSession) 
     user = authenticate_user(session, credentials)
     if user is None:
         raise unauthorized("Incorrect email or password.")
-    return TokenResponse(access_token=create_access_token(user.id, request.app.state.jwt_secret))
+    return TokenResponse(
+        access_token=create_access_token(user.id, request.app.state.jwt_secret),
+        user=UserResponse.model_validate(user),
+    )
