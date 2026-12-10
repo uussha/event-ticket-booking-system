@@ -92,7 +92,11 @@ npm.cmd test
 npm.cmd run build
 ```
 
-Registration and sign-in are connected to FastAPI. EventHub stores the signed-in session in the current browser tab and redirects to sign-in when the token expires. Sign-out clears that tab's session. Explore Events, My Bookings, and Admin Dashboard are protected page shells for the next implementation stage.
+Registration and sign-in are connected to FastAPI. EventHub stores the signed-in session in the current browser tab and redirects to sign-in when the token expires. Sign-out clears that tab's session.
+
+**Explore Events** loads upcoming events from FastAPI. Search combines name, venue, category, dates, and prices. The date range covers the selected days in the browser's local timezone, and clearing filters reloads upcoming events. Event cards show the current ticket price and availability. The ticket dialog shows the estimated total before submission and refreshes the active listing after a successful booking or an inventory conflict.
+
+**My Bookings** shows confirmed and cancelled bookings with the original booking total. Eligible bookings can be cancelled after confirmation. The page refreshes booking history after cancellation, and Explore fetches the updated seat counts when you return to it. **Admin Dashboard** remains a protected page shell.
 
 ## Create an admin account
 
@@ -173,4 +177,4 @@ On this Windows setup, Codex saves each thread as a `rollout-*.jsonl` file under
 
 ## My AI Usage
 
-I used ChatGPT for planning and guidance. OpenAI Codex helped review the assessment, check dependencies, and set up the repository. I also used Codex to draft and run RED tests, implement and review the backend APIs, generate the backend reports, and build and test the EventHub authentication UI. Complete session exports belong in `prompts/`. This section will be updated with a reflection before submission.
+I used ChatGPT for planning and guidance. OpenAI Codex helped review the assessment, check dependencies, and set up the repository. I also used Codex to draft and run RED tests, implement and review the backend APIs, generate the backend reports, and build and test the EventHub authentication and customer booking flows. Complete session exports belong in `prompts/`. This section will be updated with a reflection before submission.

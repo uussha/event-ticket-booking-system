@@ -3,6 +3,7 @@ import { useAuth } from './auth.jsx'
 import AppLayout from './components/AppLayout.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import ExploreEvents from './pages/ExploreEvents.jsx'
+import MyBookings from './pages/MyBookings.jsx'
 
 function SignedIn() {
   const { user } = useAuth()
@@ -38,7 +39,7 @@ export default function App() {
       <Route element={<SignedIn />}>
         <Route element={<AppLayout />}>
           <Route path="/events" element={<ExploreEvents />} />
-          <Route path="/bookings" element={<WorkspacePage title="My Bookings" description="Your confirmed and cancelled bookings will appear here." />} />
+          <Route path="/bookings" element={<MyBookings />} />
           <Route element={<AdminOnly />}>
             <Route path="/admin" element={<WorkspacePage title="Admin Dashboard" description="Event management will be available here." />} />
           </Route>
