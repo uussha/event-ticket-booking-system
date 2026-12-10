@@ -92,6 +92,10 @@ Search matches stored events using any combination of `name`, `venue`, `category
 
 The API returns `401` for missing or invalid tokens, `403` for admin operations attempted by normal users, `404` for unknown event IDs, `409` for duplicate event codes, and `422` for invalid inputs. Swagger documents the responses for each endpoint.
 
+### Event deletion and booking history
+
+The booking API design preserves the event associated with every booking. Once booking is implemented, `DELETE /api/events/{event_id}` will return `409 Conflict` with a clear explanation when any confirmed or cancelled booking references the event. Events without bookings can still be deleted.
+
 ## Preserving Codex sessions
 
 On this Windows setup, Codex saves each thread as a `rollout-*.jsonl` file under `%USERPROFILE%\.codex\sessions`. After finishing a thread, copy its matching JSONL file into `prompts/` in its original format. Record every thread used for the assessment. The assessment permits redacting credentials, personal information, and local file paths.

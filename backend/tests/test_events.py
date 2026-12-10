@@ -5,7 +5,6 @@ from threading import Barrier
 import jwt
 import pytest
 from fastapi.testclient import TestClient
-from pwdlib import PasswordHash
 from sqlalchemy import MetaData, URL, create_engine, inspect, select
 from sqlalchemy.exc import IntegrityError
 
@@ -25,27 +24,9 @@ ADMIN_ROUTES = [
 
 
 @pytest.fixture
-def database_path(tmp_path, monkeypatch):
-    path = tmp_path / "events.sqlite3"
-    monkeypatch.setenv("BOOKING_DATABASE_PATH", str(path))
-    return path
-
-
-@pytest.fixture
-def session_factory(database_path):
-    with open_database() as factory:
-        yield factory
-
-
-@pytest.fixture
 def client(session_factory):
     with TestClient(create_app(session_factory=session_factory, jwt_secret=JWT_SECRET)) as client:
         yield client
-
-
-@pytest.fixture(scope="module")
-def account_password_hash():
-    return PasswordHash.recommended().hash("password-for-event-test-accounts")
 
 
 @pytest.fixture
@@ -69,45 +50,6 @@ def headers(session_factory, account_password_hash):
         "invalid": {"Authorization": "Bearer invalid-token"},
         "expired": {"Authorization": f"Bearer {expired}"},
     }
-
-
-@pytest.fixture
-def future_start():
-    return (datetime.now(UTC) + timedelta(days=7)).replace(microsecond=0)
-
-
-@pytest.fixture
-def event_data(future_start):
-    return {
-        "event_code": "RIVER-JAZZ",
-        "name": "Sunset Jazz",
-        "venue": "Riverside Hall",
-        "category": "concert",
-        "starts_at": future_start.isoformat(),
-        "ticket_price": "19.99",
-        "seats_available": 40,
-    }
-
-
-@pytest.fixture
-def seed_event(session_factory, future_start):
-    def insert(**fields):
-        defaults = {
-            "event_code": "RIVER-JAZZ",
-            "name": "Sunset Jazz",
-            "venue": "Riverside Hall",
-            "category": "concert",
-            "starts_at": future_start.replace(tzinfo=None),
-            "ticket_price_cents": 1999,
-            "seats_available": 40,
-        }
-        with session_factory.begin() as session:
-            event = Event(**(defaults | fields))
-            session.add(event)
-            session.flush()
-            return event.id
-
-    return insert
 
 
 @pytest.fixture

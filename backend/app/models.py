@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Index
+from sqlalchemy import ForeignKey, Index
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -34,3 +34,15 @@ class Event(Base):
 
 
 EVENT_CODE_INDEX = Index("ix_events_event_code", Event.event_code, unique=True)
+
+
+class Booking(Base):
+    __tablename__ = "bookings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="RESTRICT"))
+    tickets: Mapped[int]
+    total_price_cents: Mapped[int]
+    booked_at: Mapped[datetime]
+    status: Mapped[str]
