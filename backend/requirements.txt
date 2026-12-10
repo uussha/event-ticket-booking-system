@@ -1,0 +1,7 @@
+fastapi==0.166.0
+uvicorn==0.56.0
+SQLAlchemy==2.0.59
+PyJWT==2.15.1
+pwdlib[argon2]==0.4.2
+pytest==9.2.0
+httpx2==2.18.1

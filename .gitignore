@@ -1,0 +1,32 @@
+# Python environments, bytecode, and test caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Frontend dependencies, build output, and caches
+node_modules/
+dist/
+.vite/
+
+# Local environment secrets
+.env
+.env.*
+!.env.example
+
+# SQLite databases and sidecar files
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Assessment handout
+/Event Ticket Booking System Incubyte Assessment.pdf
