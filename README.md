@@ -177,16 +177,16 @@ $frontendJUnit = [System.IO.File]::ReadAllText($frontendReport)
 
 These screenshots were captured during manual testing.
 
-![Explore Events showing results filtered by venue](docs/screenshots/search-filter.png.png)
+![Explore Events showing results filtered by venue](docs/screenshots/search-filter.png)
 
 | View | Screenshot |
 |---|---|
-| Explore Events filtered by venue | [Search and filters](docs/screenshots/search-filter.png.png) |
-| Ticket quantity and estimated total | [Book Tickets dialog](docs/screenshots/book-tickets.png.png) |
-| Confirmed booking with its original total | [My Bookings](docs/screenshots/my-bookings.png.png) |
-| Booking retained with a cancelled status | [Cancelled booking](docs/screenshots/cancelled-booking.png.png) |
-| Upcoming events and management controls | [Admin Dashboard](docs/screenshots/admin-dashboard.png.png) |
-| Responsive Explore Events in Chrome's iPhone 16 Pro Max emulator | [Mobile view](docs/screenshots/mobile-view.png.png) |
+| Explore Events filtered by venue | [Search and filters](docs/screenshots/search-filter.png) |
+| Ticket quantity and estimated total | [Book Tickets dialog](docs/screenshots/book-tickets.png) |
+| Confirmed booking with its original total | [My Bookings](docs/screenshots/my-bookings.png) |
+| Booking retained with a cancelled status | [Cancelled booking](docs/screenshots/cancelled-booking.png) |
+| Upcoming events and management controls | [Admin Dashboard](docs/screenshots/admin-dashboard.png) |
+| Responsive Explore Events in Chrome's iPhone 16 Pro Max emulator | [Mobile view](docs/screenshots/mobile-view.png) |
 
 ## My AI Usage
 
