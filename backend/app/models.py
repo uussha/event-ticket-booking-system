@@ -1,4 +1,5 @@
 from datetime import datetime
+from enum import StrEnum
 
 from sqlalchemy import ForeignKey, Index
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -31,9 +32,15 @@ class Event(Base):
     starts_at: Mapped[datetime]
     ticket_price_cents: Mapped[int]
     seats_available: Mapped[int]
+    seat_version: Mapped[int] = mapped_column(server_default="0")
 
 
 EVENT_CODE_INDEX = Index("ix_events_event_code", Event.event_code, unique=True)
+
+
+class BookingStatus(StrEnum):
+    CONFIRMED = "confirmed"
+    CANCELLED = "cancelled"
 
 
 class Booking(Base):

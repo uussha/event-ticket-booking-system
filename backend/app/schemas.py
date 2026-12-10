@@ -14,7 +14,7 @@ from pydantic import (
     model_validator,
 )
 
-from .models import SQLITE_INTEGER_MAX
+from .models import SQLITE_INTEGER_MAX, BookingStatus
 
 
 class Credentials(BaseModel):
@@ -75,6 +75,7 @@ class EventDetails(BaseModel):
 
 class EventResponse(EventDetails):
     id: int
+    seat_version: int
 
 
 class EventSearch(BaseModel):
@@ -101,3 +102,19 @@ class SeatAddition(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     seats: int = Field(strict=True, gt=0, le=SQLITE_INTEGER_MAX)
+
+
+class BookingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tickets: int = Field(strict=True, gt=0, le=SQLITE_INTEGER_MAX)
+
+
+class BookingResponse(BaseModel):
+    id: int
+    event_id: int
+    tickets: int
+    total_price: Decimal
+    booked_at: UTCDateTime
+    status: BookingStatus
+    event: EventResponse

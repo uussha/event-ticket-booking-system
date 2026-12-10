@@ -1,15 +1,19 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
+from sqlite3 import connect
 from threading import Barrier
 
 import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import event as sqlalchemy_event
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
+from sqlalchemy.exc import IntegrityError
 
+from backend.app.db import open_database
 from backend.app.main import create_app
-from backend.app.models import Booking, Event, User
+from backend.app.models import SQLITE_INTEGER_MAX, Booking, Event, User
 from backend.app.security import create_access_token
 
 
@@ -445,3 +449,151 @@ def test_admin_cannot_delete_an_event_with_booking_history(
     assert response.status_code == 409, response.text
     assert "book" in response.json()["detail"].lower()
     assert inventory_and_bookings(session_factory, event_id) == before
+
+
+@pytest.mark.parametrize("missing_parent", ["user", "event"])
+def test_sqlite_rejects_booking_with_a_missing_parent(users, seed_event, seed_booking, missing_parent):
+    event_id = seed_event()
+    with pytest.raises(IntegrityError, match="FOREIGN KEY constraint failed"):
+        seed_booking(
+            999999 if missing_parent == "event" else event_id,
+            999999 if missing_parent == "user" else users["owner"],
+        )
+
+
+def test_sqlite_protects_event_history_even_without_the_api(users, seed_event, seed_booking, session_factory):
+    event_id = seed_event()
+    seed_booking(event_id, users["owner"], status="cancelled")
+
+    with pytest.raises(IntegrityError, match="FOREIGN KEY constraint failed"), session_factory.begin() as session:
+        session.execute(delete(Event).where(Event.id == event_id))
+
+
+def test_existing_event_table_gains_a_seat_version_without_losing_data(database_path, future_start):
+    with closing(connect(database_path)) as connection, connection:
+        connection.execute("""
+            CREATE TABLE events (
+                id INTEGER PRIMARY KEY, event_code TEXT NOT NULL, name TEXT NOT NULL,
+                venue TEXT NOT NULL, category TEXT NOT NULL, starts_at DATETIME NOT NULL,
+                ticket_price_cents INTEGER NOT NULL, seats_available INTEGER NOT NULL
+            )
+        """)
+        connection.execute(
+            "INSERT INTO events VALUES (1, 'EXISTING', 'Existing event', 'Hall', 'concert', ?, 1999, 12)",
+            (future_start.replace(tzinfo=None).isoformat(sep=" "),),
+        )
+
+    with open_database() as factory, factory() as session:
+        row = session.execute(text("SELECT event_code, seats_available, seat_version FROM events WHERE id = 1")).one()
+
+    assert tuple(row) == ("EXISTING", 12, 0)
+
+
+@pytest.mark.parametrize("use_stale_version", [False, True], ids=["no-version", "stale-version"])
+def test_admin_update_cannot_undo_a_seat_addition(client, headers, event_data, seed_event, use_stale_version):
+    event_id = seed_event()
+    added = client.post(f"/api/events/{event_id}/add-seats", json={"seats": 5}, headers=headers["admin"])
+    assert added.status_code == 200, added.text
+    assert added.json()["seats_available"] == 45
+
+    params = {"expected_seat_version": 0} if use_stale_version else {}
+    stale = client.put(f"/api/events/{event_id}", json=event_data, params=params, headers=headers["admin"])
+    assert stale.status_code == 409, stale.text
+
+    current = client.put(
+        f"/api/events/{event_id}",
+        json=event_data,
+        params={"expected_seat_version": added.json()["seat_version"]},
+        headers=headers["admin"],
+    )
+    assert current.status_code == 200, current.text
+    assert current.json()["seats_available"] == 40
+
+
+def test_admin_update_rejects_a_stale_seat_version_even_after_the_count_returns_to_its_old_value(
+    client, headers, event_data, seed_event
+):
+    event_id = seed_event()
+    booked = client.post(f"/api/events/{event_id}/book", json={"tickets": 2}, headers=headers["owner"])
+    assert booked.status_code == 201, booked.text
+    booking_id = booked.json()["id"]
+    cancelled = client.post(f"/api/bookings/{booking_id}/cancel", headers=headers["owner"])
+    assert cancelled.status_code == 200, cancelled.text
+
+    stale = client.put(
+        f"/api/events/{event_id}", json=event_data, params={"expected_seat_version": 0}, headers=headers["admin"]
+    )
+    assert stale.status_code == 409, stale.text
+
+    metadata = client.put(f"/api/events/{event_id}", json={**event_data, "name": "New name"}, headers=headers["admin"])
+    assert metadata.status_code == 200, metadata.text
+    assert (metadata.json()["seats_available"], metadata.json()["seat_version"]) == (40, 2)
+
+
+@pytest.mark.parametrize("change", ["book", "cancel"])
+def test_admin_seat_addition_and_booking_changes_both_persist(
+    client, headers, users, seed_event, seed_booking, session_factory, change
+):
+    event_id = seed_event(seats_available=5)
+    booking_id = seed_booking(event_id, users["owner"]) if change == "cancel" else None
+
+    def send(actor):
+        if actor == "admin":
+            return client.post(f"/api/events/{event_id}/add-seats", json={"seats": 3}, headers=headers["admin"])
+        if change == "book":
+            return client.post(f"/api/events/{event_id}/book", json={"tickets": 2}, headers=headers["owner"])
+        return client.post(f"/api/bookings/{booking_id}/cancel", headers=headers["owner"])
+
+    added, changed = send_together(send, ["admin", "owner"])
+
+    assert added.status_code == 200, added.text
+    assert changed.status_code == (201 if change == "book" else 200), changed.text
+    seats, (booking,) = inventory_and_bookings(session_factory, event_id)
+    assert (seats, booking.status) == ((6, "confirmed") if change == "book" else (10, "cancelled"))
+
+
+@pytest.mark.parametrize("operation", ["add-seats", "update"])
+def test_admin_seat_changes_leave_capacity_to_restore_confirmed_tickets(
+    client, headers, users, event_data, seed_event, seed_booking, session_factory, operation
+):
+    available = SQLITE_INTEGER_MAX - 2
+    event_id = seed_event(seats_available=available)
+    seed_booking(event_id, users["owner"])
+    before = inventory_and_bookings(session_factory, event_id)
+
+    if operation == "add-seats":
+        response = client.post(f"/api/events/{event_id}/add-seats", json={"seats": 1}, headers=headers["admin"])
+    else:
+        response = client.put(
+            f"/api/events/{event_id}", json={**event_data, "seats_available": available + 1}, headers=headers["admin"]
+        )
+
+    assert response.status_code == 422, response.text
+    assert inventory_and_bookings(session_factory, event_id) == before
+
+
+def test_booking_rejects_a_total_that_cannot_fit_in_sqlite(client, headers, seed_event, session_factory):
+    event_id = seed_event(seats_available=5, ticket_price_cents=SQLITE_INTEGER_MAX)
+
+    response = client.post(f"/api/events/{event_id}/book", json={"tickets": 2}, headers=headers["owner"])
+
+    assert response.status_code == 409, response.text
+    assert "total" in response.json()["detail"].lower()
+    assert inventory_and_bookings(session_factory, event_id) == (5, [])
+
+
+@pytest.mark.parametrize(
+    ("path", "method", "expected"),
+    [
+        ("/api/events/{event_id}/book", "post", {"201", "401", "404", "409", "422"}),
+        ("/api/bookings/me", "get", {"200", "401"}),
+        ("/api/bookings/{booking_id}/cancel", "post", {"200", "401", "403", "404", "409", "422"}),
+        ("/api/events/{event_id}", "delete", {"204", "401", "403", "404", "409"}),
+    ],
+)
+def test_openapi_documents_booking_responses(client, path, method, expected):
+    schema = client.get("/openapi.json").json()
+
+    responses = schema["paths"][path][method]["responses"]
+    assert expected <= responses.keys()
+    assert "501" not in responses

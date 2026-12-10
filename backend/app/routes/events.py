@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
 from sqlite3 import SQLITE_CONSTRAINT_UNIQUE
@@ -9,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import DatabaseSession
-from ..models import SQLITE_INTEGER_MAX, Event
+from ..models import SQLITE_INTEGER_MAX, Booking, BookingStatus, Event
 from ..schemas import ErrorResponse, EventDetails, EventResponse, EventSearch, SeatAddition
 from ..security import BEARER_CHALLENGE_HEADERS, require_admin, require_user
 
@@ -27,7 +29,7 @@ router = APIRouter(
 )
 ADMIN_RESPONSE = {403: {"model": ErrorResponse, "description": "Admin access is required."}}
 NOT_FOUND_RESPONSE = {404: {"model": ErrorResponse, "description": "Event not found."}}
-CONFLICT_RESPONSE = {409: {"model": ErrorResponse, "description": "An event with this code already exists."}}
+CODE_CONFLICT_RESPONSE = {409: {"model": ErrorResponse, "description": "An event with this code already exists."}}
 EventId = Annotated[int, Path(gt=0, le=SQLITE_INTEGER_MAX)]
 
 
@@ -57,6 +59,7 @@ def event_response(event: Event) -> EventResponse:
         starts_at=event.starts_at.replace(tzinfo=UTC),
         ticket_price=Decimal(event.ticket_price_cents).scaleb(-2),
         seats_available=event.seats_available,
+        seat_version=event.seat_version,
     )
 
 
@@ -70,18 +73,36 @@ def check_event_code(session: Session, event_code: str, event_id: int | None = N
         raise code_conflict()
 
 
-def save_event(session: Session, event: Event) -> EventResponse:
+@contextmanager
+def map_event_code_conflict(session: Session) -> Iterator[None]:
     try:
-        session.flush()
-        response = event_response(event)
-        session.commit()
+        yield
     except IntegrityError as exc:
         session.rollback()
         # The unique index also catches requests that raced past the application check.
         if getattr(exc.orig, "sqlite_errorcode", None) == SQLITE_CONSTRAINT_UNIQUE:
             raise code_conflict() from None
         raise
-    return response
+
+
+def confirmed_seats():
+    return (
+        select(func.coalesce(func.sum(Booking.tickets), 0))
+        .where(Booking.event_id == Event.id, Booking.status == BookingStatus.CONFIRMED)
+        .correlate(Event)
+        .scalar_subquery()
+    )
+
+
+def seat_capacity_error(field: str) -> HTTPException:
+    return HTTPException(
+        status_code=422,
+        detail=[{
+            "loc": ["body", field],
+            "msg": "Available seats plus confirmed tickets would exceed the supported capacity.",
+            "type": "value_error",
+        }],
+    )
 
 
 @router.get("", dependencies=[Depends(require_user)])
@@ -111,28 +132,66 @@ def search_events(filters: Annotated[EventSearch, Query()], session: DatabaseSes
 
 
 @router.post(
-    "", status_code=201, dependencies=[Depends(require_admin)], responses={**ADMIN_RESPONSE, **CONFLICT_RESPONSE}
+    "", status_code=201, dependencies=[Depends(require_admin)], responses={**ADMIN_RESPONSE, **CODE_CONFLICT_RESPONSE}
 )
 def create_event(details: EventDetails, session: DatabaseSession) -> EventResponse:
     check_event_code(session, details.event_code)
     event = Event(**event_values(details))
     session.add(event)
-    return save_event(session, event)
+    with map_event_code_conflict(session):
+        session.flush()
+        response = event_response(event)
+        session.commit()
+    return response
 
 
 @router.put(
     "/{event_id}",
     dependencies=[Depends(require_admin)],
-    responses={**ADMIN_RESPONSE, **NOT_FOUND_RESPONSE, **CONFLICT_RESPONSE},
+    responses={
+        **ADMIN_RESPONSE,
+        **NOT_FOUND_RESPONSE,
+        409: {"model": ErrorResponse, "description": "The event code is in use or the seat version is stale."},
+    },
 )
-def update_event(event_id: EventId, details: EventDetails, session: DatabaseSession) -> EventResponse:
-    event = session.get(Event, event_id)
-    if event is None:
+def update_event(
+    event_id: EventId,
+    details: EventDetails,
+    session: DatabaseSession,
+    expected_seat_version: Annotated[int | None, Query(ge=0, le=SQLITE_INTEGER_MAX)] = None,
+) -> EventResponse:
+    current_seats = session.scalar(select(Event.seats_available).where(Event.id == event_id))
+    if current_seats is None:
         raise HTTPException(status_code=404, detail="Event not found.")
     check_event_code(session, details.event_code, event_id)
-    for field, value in event_values(details).items():
-        setattr(event, field, value)
-    return save_event(session, event)
+
+    values = event_values(details)
+    statement = update(Event).where(Event.id == event_id)
+    required_version = expected_seat_version
+    if details.seats_available == current_seats:
+        # A metadata edit must not write back a seat count changed by a concurrent request.
+        values.pop("seats_available")
+    else:
+        # Preserve unversioned updates until the event's first inventory change.
+        if required_version is None:
+            required_version = 0
+        values["seat_version"] = Event.seat_version + 1
+        statement = statement.where(confirmed_seats() <= SQLITE_INTEGER_MAX - details.seats_available)
+    if required_version is not None:
+        statement = statement.where(Event.seat_version == required_version)
+
+    with map_event_code_conflict(session):
+        event = session.scalars(statement.values(**values).returning(Event)).one_or_none()
+        if event is None:
+            latest_version = session.scalar(select(Event.seat_version).where(Event.id == event_id))
+            if latest_version is None:
+                raise HTTPException(status_code=404, detail="Event not found.")
+            if latest_version != required_version:
+                raise HTTPException(status_code=409, detail="Seat availability changed. Reload the event and retry.")
+            raise seat_capacity_error("seats_available")
+        response = event_response(event)
+        session.commit()
+    return response
 
 
 @router.delete(
@@ -140,12 +199,19 @@ def update_event(event_id: EventId, details: EventDetails, session: DatabaseSess
     status_code=204,
     response_class=Response,
     dependencies=[Depends(require_admin)],
-    responses={**ADMIN_RESPONSE, **NOT_FOUND_RESPONSE},
+    responses={
+        **ADMIN_RESPONSE,
+        **NOT_FOUND_RESPONSE,
+        409: {"model": ErrorResponse, "description": "The event has booking history."},
+    },
 )
 def delete_event(event_id: EventId, session: DatabaseSession) -> None:
-    deleted_id = session.scalar(delete(Event).where(Event.id == event_id).returning(Event.id))
+    has_bookings = select(Booking.id).where(Booking.event_id == Event.id).correlate(Event).exists()
+    deleted_id = session.scalar(delete(Event).where(Event.id == event_id, ~has_bookings).returning(Event.id))
     if deleted_id is None:
-        raise HTTPException(status_code=404, detail="Event not found.")
+        if session.get(Event, event_id) is None:
+            raise HTTPException(status_code=404, detail="Event not found.")
+        raise HTTPException(status_code=409, detail="Events with booking history cannot be deleted.")
     session.commit()
 
 
@@ -156,18 +222,18 @@ def add_seats(event_id: EventId, addition: SeatAddition, session: DatabaseSessio
     # Increment in SQLite so concurrent requests use the latest seat count.
     statement = (
         update(Event)
-        .where(Event.id == event_id, Event.seats_available <= SQLITE_INTEGER_MAX - addition.seats)
-        .values(seats_available=Event.seats_available + addition.seats)
+        .where(
+            Event.id == event_id,
+            Event.seats_available <= SQLITE_INTEGER_MAX - addition.seats - confirmed_seats(),
+        )
+        .values(seats_available=Event.seats_available + addition.seats, seat_version=Event.seat_version + 1)
         .returning(Event)
     )
     event = session.scalars(statement).one_or_none()
     if event is None:
         if session.get(Event, event_id) is None:
             raise HTTPException(status_code=404, detail="Event not found.")
-        raise HTTPException(
-            status_code=422,
-            detail=[{"loc": ["body", "seats"], "msg": "The new seat count is too large.", "type": "value_error"}],
-        )
+        raise seat_capacity_error("seats")
     response = event_response(event)
     session.commit()
     return response

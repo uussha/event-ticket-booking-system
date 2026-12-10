@@ -12,7 +12,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-The tests cover backend setup, authentication, the admin command, and event management. They use temporary SQLite databases.
+The tests cover backend setup, authentication, the admin command, event management, booking, and cancellation. They use temporary SQLite databases.
 
 If Pytest cannot access the Windows temporary directory, run `.\.venv\Scripts\python.exe -m pytest --basetemp .pytest_cache/setup-tmp` to keep its temporary files inside the project.
 
@@ -86,15 +86,35 @@ Create and update accept a complete event body. Use a timezone-aware ISO 8601 ti
 }
 ```
 
-Event responses include these fields plus `id`. The API returns timestamps in UTC and prices as decimal strings. SQLite stores each price in integer cents. To add seats, send `{"seats": 50}` with a positive whole number.
+Event responses include these fields plus `id` and `seat_version`. The API returns timestamps in UTC and prices as decimal strings. SQLite stores each price in integer cents. To add seats, send `{"seats": 50}` with a positive whole number.
 
 Search matches stored events using any combination of `name`, `venue`, `category`, `date_from`, `date_to`, `min_price`, and `max_price`. Name and venue support partial matches. Category matches the full value. Date and price bounds are inclusive.
 
-The API returns `401` for missing or invalid tokens, `403` for admin operations attempted by normal users, `404` for unknown event IDs, `409` for duplicate event codes, and `422` for invalid inputs. Swagger documents the responses for each endpoint.
+The API returns `401` for missing or invalid tokens, `403` for admin operations attempted by normal users, `404` for unknown event IDs, `409` for conflicts, and `422` for invalid inputs. Swagger documents the responses for each endpoint.
+
+### Updating seat availability
+
+Bookings, cancellations, and seat additions update the count in SQLite and advance `seat_version`. Event detail edits that submit the current count leave inventory alone. An admin changing the absolute count through `PUT` after the first inventory change must send the current version as `?expected_seat_version=2`, using the value returned by the API. A stale or missing version for that change returns `409`. Admin seat changes always leave room to restore the seats held by confirmed bookings.
 
 ### Event deletion and booking history
 
-The booking API design preserves the event associated with every booking. Once booking is implemented, `DELETE /api/events/{event_id}` will return `409 Conflict` with a clear explanation when any confirmed or cancelled booking references the event. Events without bookings can still be deleted.
+`DELETE /api/events/{event_id}` returns `409 Conflict` when any confirmed or cancelled booking references the event. Keeping the event record makes the user's booking history readable. SQLite foreign keys also reject deletions that would orphan a booking.
+
+## Booking API
+
+All three endpoints require a bearer token.
+
+| Method and path | Request | Success response |
+|---|---|---|
+| `POST /api/events/{event_id}/book` | JSON body such as `{"tickets": 2}` | `201` with the confirmed booking |
+| `GET /api/bookings/me` | No body | `200` with the caller's confirmed and cancelled bookings, newest first, or `[]` |
+| `POST /api/bookings/{booking_id}/cancel` | No body | `200` with the cancelled booking |
+
+The booking object includes `id`, `event_id`, `tickets`, `total_price`, `booked_at`, `status`, and a nested `event` with the current event details. `total_price` is a decimal string calculated from the ticket price at booking time. Later event price changes leave it unchanged. `booked_at` is returned in UTC, and `status` is `confirmed` or `cancelled`.
+
+Ticket quantities must be positive JSON integers. Invalid input returns `422`, and unavailable seats or an event that has already started return `409`. Only the booking owner can cancel, and only before the event starts. A non-owner receives `403`, including an admin. Repeated cancellation returns `409`. An unknown event or booking returns `404`.
+
+Each booking or cancellation commits the inventory and booking record together. The seat decrement checks availability inside the update, and cancellation changes only a confirmed booking before restoring its seats. Failed writes roll back both changes.
 
 ## Preserving Codex sessions
 
