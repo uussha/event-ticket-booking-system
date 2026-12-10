@@ -1,2 +1,12 @@
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
+junit_suite_name = "event-ticket-booking-backend"
+
+[tool.coverage.run]
+branch = true
+relative_files = true
+source = ["backend/app"]
+
+[tool.coverage.report]
+precision = 2
+show_missing = true
