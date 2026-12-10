@@ -55,6 +55,52 @@
   .skip-link {
     @apply sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2;
   }
+
+  .page-title {
+    @apply text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl;
+  }
+
+  .list-notice {
+    @apply rounded-2xl border border-indigo-100 bg-white p-5 text-sm text-slate-700;
+  }
+
+  .event-card {
+    @apply flex min-w-0 flex-col overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-sm shadow-indigo-100/60;
+  }
+}
+
+.event-art {
+  position: relative;
+  display: flex;
+  min-height: 6rem;
+  align-items: flex-end;
+  overflow: hidden;
+  padding: .85rem 1.25rem;
+  background: linear-gradient(120deg, #32267b, #6350ba);
+}
+
+.event-art::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: radial-gradient(ellipse at 82% 32%, #dcd3ffa8 0, transparent 60%);
+}
+
+.event-art-music::before {
+  background: repeating-radial-gradient(circle at 84% 72%, #d4caff70 0 2px, transparent 3px 13px);
+}
+
+.event-art-sports::before {
+  background: repeating-linear-gradient(132deg, transparent 0 11%, #c7f3f142 11% 12%, transparent 12% 20%);
+}
+
+.event-art-stage::before {
+  background: conic-gradient(from 10deg at 78% 0%, transparent, #d9ccff5e, transparent 37%);
+}
+
+.event-art-talks::before {
+  background: radial-gradient(circle, #dfd5ff88 1px, transparent 2px) right center / 14px 14px;
+  mask-image: linear-gradient(to right, transparent 20%, black);
 }
 
 .auth-hero {

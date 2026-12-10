@@ -132,16 +132,20 @@ describe('EventHub access and navigation', () => {
 
   it('redirects on a protected API 401 even before the local expiry time', async () => {
     const token = storeSession(customer)
-    const fetch = vi.fn().mockResolvedValue(Response.json({ detail: 'A valid bearer token is required.' }, { status: 401 }))
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(Response.json({ detail: 'A valid bearer token is required.' }, { status: 401 }))
     vi.stubGlobal('fetch', fetch)
     const user = userEvent.setup()
     renderApp('/events', <RequestProbe />)
 
+    expect(await screen.findByText('No upcoming events')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Refresh bookings' }))
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
     expect(screen.getByRole('status')).toHaveTextContent(/session has expired/i)
-    expect(new Headers(fetch.mock.calls[0][1].headers).get('Authorization')).toBe(`Bearer ${token}`)
+    expect(fetch.mock.calls[1][0]).toBe('/api/bookings/me')
+    expect(new Headers(fetch.mock.calls[1][1].headers).get('Authorization')).toBe(`Bearer ${token}`)
   })
 })
 

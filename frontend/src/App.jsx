@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { useAuth } from './auth.jsx'
 import AppLayout from './components/AppLayout.jsx'
 import AuthPage from './pages/AuthPage.jsx'
+import ExploreEvents from './pages/ExploreEvents.jsx'
 
 function SignedIn() {
   const { user } = useAuth()
@@ -36,7 +37,7 @@ export default function App() {
       </Route>
       <Route element={<SignedIn />}>
         <Route element={<AppLayout />}>
-          <Route path="/events" element={<WorkspacePage title="Explore Events" description="Upcoming events will appear here." />} />
+          <Route path="/events" element={<ExploreEvents />} />
           <Route path="/bookings" element={<WorkspacePage title="My Bookings" description="Your confirmed and cancelled bookings will appear here." />} />
           <Route element={<AdminOnly />}>
             <Route path="/admin" element={<WorkspacePage title="Admin Dashboard" description="Event management will be available here." />} />
