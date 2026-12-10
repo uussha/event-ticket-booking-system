@@ -25,6 +25,28 @@ $testTemp = Join-Path $env:TEMP ("booking-tests-" + [guid]::NewGuid().ToString()
 
 An independent run of the event management GREEN commit (`03ed17e`) from the VS Code PowerShell terminal used the command above. All **115 tests passed in 6.30 seconds**, with zero failures or errors.
 
+An independent run of the booking and cancellation GREEN commit (`59964d0`) from the VS Code PowerShell terminal used the same workaround. All **176 tests passed in 8.85 seconds**, with zero failures or errors.
+
+### Reproduce the backend reports
+
+The [coverage report](docs/reports/backend-coverage.txt) includes line and branch measurements for `backend/app`. The [Pytest XML report](docs/reports/backend-pytest.xml) records the individual test results from the same run. The XML omits the workstation hostname.
+
+From the repository root in PowerShell, run the following commands.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
+$backendReportDir = 'docs/reports'
+New-Item -ItemType Directory -Force -Path $backendReportDir | Out-Null
+$testTemp = Join-Path $env:TEMP ('booking-tests-' + [guid]::NewGuid().ToString())
+$backendPytestReport = Join-Path $backendReportDir 'backend-pytest.xml'
+.\.venv\Scripts\python.exe -m coverage run -m pytest --basetemp "$testTemp" -p no:cacheprovider --junitxml "$backendPytestReport"
+if ($LASTEXITCODE -ne 0) { throw 'Backend tests failed.' }
+.\.venv\Scripts\python.exe -m coverage report | Set-Content -Encoding ascii -LiteralPath (Join-Path $backendReportDir 'backend-coverage.txt')
+[xml]$backendJUnit = Get-Content -LiteralPath $backendPytestReport -Raw
+$backendJUnit.SelectSingleNode('/testsuites/testsuite').RemoveAttribute('hostname')
+$backendJUnit.Save((Resolve-Path -LiteralPath $backendPytestReport).Path)
+```
+
 ## Run the API
 
 From the repository root, generate a JWT signing secret for the current PowerShell session and start the API.
@@ -72,7 +94,7 @@ Use an email address that has no existing account. Public registration always cr
 | `DELETE /api/events/{event_id}` | Admin | `204` with an empty body |
 | `POST /api/events/{event_id}/add-seats` | Admin | `200` with the event and its new seat count |
 
-Create and update accept a complete event body. Use a timezone-aware ISO 8601 timestamp and send the ticket price as a decimal string to preserve its exact value.
+Create and update accept a complete event body. Use a timezone-aware ISO 8601 timestamp and send fractional ticket prices as decimal strings to preserve their exact value. A floating-point JSON price returns `422`.
 
 ```json
 {
@@ -116,10 +138,18 @@ Ticket quantities must be positive JSON integers. Invalid input returns `422`, a
 
 Each booking or cancellation commits the inventory and booking record together. The seat decrement checks availability inside the update, and cancellation changes only a confirmed booking before restoring its seats. Failed writes roll back both changes.
 
+## Frontend integration
+
+- Use `expected_seat_version` for absolute seat-count edits after inventory changes. On a stale version conflict, fetch the latest event from the list or search before retrying. The `PUT` body takes the editable event fields only.
+- Login returns a bearer token and its type. The token does not carry an admin role, and the API has no current-user profile endpoint. The frontend cannot determine admin status from login alone. The API checks the role in SQLite on every admin request and returns `403` when access is denied.
+- Tokens expire after 30 minutes and have no refresh endpoint. A `401` means the request needs a valid sign-in.
+- Search can include events that have already started. Use `starts_at` and `seats_available` to disable booking, and use `starts_at` and booking `status` to determine when cancellation is available. Refresh inventory after a booking, cancellation, or availability conflict.
+- The backend does not configure CORS. Browser development on a separate origin needs a Vite proxy or an explicit CORS configuration. Documented application errors use `detail` as a string, and `422` validation responses use an array of field errors.
+
 ## Preserving Codex sessions
 
 On this Windows setup, Codex saves each thread as a `rollout-*.jsonl` file under `%USERPROFILE%\.codex\sessions`. After finishing a thread, copy its matching JSONL file into `prompts/` in its original format. Record every thread used for the assessment. The assessment permits redacting credentials, personal information, and local file paths.
 
 ## My AI Usage
 
-I used ChatGPT for planning and guidance. OpenAI Codex helped review the assessment, check dependency compatibility, and set up the repository and backend test environment. Complete session exports belong in `prompts/`. This section will be updated with a reflection before submission.
+I used ChatGPT for planning and guidance. OpenAI Codex helped review the assessment, check dependencies, and set up the repository. I also used Codex to draft and run RED tests, implement and review the authentication, event, and booking APIs, and generate the backend reports. Complete session exports belong in `prompts/`. This section will be updated with a reflection before submission.
