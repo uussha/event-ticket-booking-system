@@ -1,14 +1,23 @@
+import { useState } from 'react'
 import EventCard from '../components/EventCard.jsx'
+import EventFilters from '../components/EventFilters.jsx'
 import { useClock } from '../eventDetails.js'
 import { useApiList } from '../useApiList.js'
 
 export default function ExploreEvents() {
-  const { items, error, loading, reload } = useApiList('/events')
+  const [filters, setFilters] = useState('')
+  const { items, error, loading, reload } = useApiList(filters ? `/events/search?${filters}` : '/events')
   const now = useClock()
+
+  function search(query) {
+    if (query === filters) reload()
+    else setFilters(query)
+  }
 
   return (
     <section aria-labelledby="explore-title" className="space-y-6">
       <h1 id="explore-title" className="page-title">Explore Events</h1>
+      <EventFilters onSearch={search} />
       {loading && <p role="status" className="list-notice">Loading events…</p>}
       {error && (
         <div role="alert" className="list-notice flex flex-wrap items-center justify-between gap-4">
@@ -20,7 +29,7 @@ export default function ExploreEvents() {
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((event) => <EventCard key={event.id} event={event} now={now} />)}
         </div>
-      ) : <p className="list-notice">No upcoming events</p>)}
+      ) : <p className="list-notice">{filters ? 'No events match your filters' : 'No upcoming events'}</p>)}
     </section>
   )
 }
