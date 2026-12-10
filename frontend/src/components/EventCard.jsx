@@ -9,7 +9,7 @@ const artwork = {
   conference: 'talks',
 }
 
-export default function EventCard({ event, now, onBook }) {
+export default function EventCard({ event, now, onBook, children }) {
   const titleId = useId()
   const { category, event_code, name, seats_available, starts_at, ticket_price, venue } = event
   const started = eventHasStarted(event, now)
@@ -34,9 +34,12 @@ export default function EventCard({ event, now, onBook }) {
           <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${badge}`}>{status}</span>
         </div>
         <p className="text-sm text-slate-600">{seats_available} {seats_available === 1 ? 'seat' : 'seats'} available</p>
-        <button type="button" className="primary-button" disabled={started || soldOut} onClick={() => onBook(event)}>
-          Book Tickets
-        </button>
+        {onBook && (
+          <button type="button" className="primary-button" disabled={started || soldOut} onClick={() => onBook(event)}>
+            Book Tickets
+          </button>
+        )}
+        {children}
       </div>
     </article>
   )

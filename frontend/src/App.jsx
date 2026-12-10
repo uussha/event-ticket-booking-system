@@ -1,6 +1,7 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { useAuth } from './auth.jsx'
 import AppLayout from './components/AppLayout.jsx'
+import AdminDashboard from './pages/AdminDashboard.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import ExploreEvents from './pages/ExploreEvents.jsx'
 import MyBookings from './pages/MyBookings.jsx'
@@ -20,15 +21,6 @@ function AdminOnly() {
   return user.is_admin ? <Outlet /> : <Navigate to="/events" replace />
 }
 
-function WorkspacePage({ title, description }) {
-  return (
-    <section className="rounded-3xl border border-indigo-100 bg-white p-7 shadow-sm shadow-indigo-100/60 sm:p-10">
-      <h1 className="text-3xl font-semibold tracking-tight text-slate-950">{title}</h1>
-      <p className="mt-2 text-sm leading-relaxed text-slate-600">{description}</p>
-    </section>
-  )
-}
-
 export default function App() {
   return (
     <Routes>
@@ -41,7 +33,7 @@ export default function App() {
           <Route path="/events" element={<ExploreEvents />} />
           <Route path="/bookings" element={<MyBookings />} />
           <Route element={<AdminOnly />}>
-            <Route path="/admin" element={<WorkspacePage title="Admin Dashboard" description="Event management will be available here." />} />
+            <Route path="/admin" element={<AdminDashboard />} />
           </Route>
         </Route>
       </Route>

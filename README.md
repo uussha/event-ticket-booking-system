@@ -96,7 +96,9 @@ Registration and sign-in are connected to FastAPI. EventHub stores the signed-in
 
 **Explore Events** loads upcoming events from FastAPI. Search combines name, venue, category, dates, and prices. The date range covers the selected days in the browser's local timezone, and clearing filters reloads upcoming events. Event cards show the current ticket price and availability. The ticket dialog shows the estimated total before submission and refreshes the active listing after a successful booking or an inventory conflict.
 
-**My Bookings** shows confirmed and cancelled bookings with the original booking total. Eligible bookings can be cancelled after confirmation. The page refreshes booking history after cancellation, and Explore fetches the updated seat counts when you return to it. **Admin Dashboard** remains a protected page shell.
+**My Bookings** shows confirmed and cancelled bookings with the original booking total. Eligible bookings can be cancelled after confirmation. The page refreshes booking history after cancellation, and Explore fetches the updated seat counts when you return to it.
+
+**Admin Dashboard** lists upcoming events and lets admins create and edit events, add seats, and confirm deletions. The event form uses your browser's local timezone and sends ticket prices as decimal strings. Edits submit the event's `seat_version` as `expected_seat_version`. If a booking, cancellation, or seat addition changes availability first, the dashboard shows the conflict and reloads the event so you can reopen the form and retry. Events with booking history cannot be deleted, even if all bookings have been cancelled.
 
 ## Create an admin account
 
@@ -106,7 +108,7 @@ Run the command from an interactive PowerShell terminal. Enter an email address,
 .\.venv\Scripts\python.exe -m backend.app.create_admin
 ```
 
-Use an email address that has no existing account. Public registration always creates a normal user.
+Use an email address that has no existing account. Then sign in to EventHub with that account and open **Admin Dashboard**. Public registration always creates a normal user.
 
 ## Event management API
 
