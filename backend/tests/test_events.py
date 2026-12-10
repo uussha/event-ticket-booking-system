@@ -1,3 +1,4 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta, timezone
 from threading import Barrier
@@ -175,6 +176,35 @@ def test_create_rejects_invalid_event_details(client, headers, event_data, sessi
     assert response.status_code == 422, response.text
     with session_factory() as session:
         assert session.scalar(select(Event.id)) is None
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT"])
+def test_event_writes_reject_fractional_json_prices_that_could_lose_precision(
+    client, headers, event_data, seed_event, session_factory, method
+):
+    event_id = seed_event() if method == "PUT" else None
+    path = f"/api/events/{event_id}" if event_id is not None else "/api/events"
+    payload = json.dumps({**event_data, "ticket_price": "price-marker"})
+    payload = payload.replace('"price-marker"', "10000000000000000.01")
+
+    response = client.request(
+        method, path, content=payload, headers={**headers["admin"], "Content-Type": "application/json"}
+    )
+
+    assert response.status_code == 422, response.text
+    with session_factory() as session:
+        assert session.scalars(select(Event.ticket_price_cents)).all() == ([] if event_id is None else [1999])
+
+
+def test_decimal_string_price_preserves_cents_beyond_float_precision(client, headers, event_data, session_factory):
+    price = "10000000000000000.01"
+
+    response = client.post("/api/events", json={**event_data, "ticket_price": price}, headers=headers["admin"])
+
+    assert response.status_code == 201, response.text
+    assert response.json()["ticket_price"] == price
+    with session_factory() as session:
+        assert session.scalar(select(Event.ticket_price_cents)) == 1000000000000000001
 
 
 @pytest.mark.parametrize(

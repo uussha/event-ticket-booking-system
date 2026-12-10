@@ -6,6 +6,7 @@ from pydantic import (
     AfterValidator,
     AwareDatetime,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     EmailStr,
     Field,
@@ -46,8 +47,18 @@ class ErrorResponse(BaseModel):
 
 
 EventText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+def validate_price_input(value: object) -> object:
+    if isinstance(value, float):
+        raise ValueError("Send fractional ticket prices as decimal strings.")
+    return value
+
+
 TicketPrice = Annotated[
-    Decimal, Field(ge=0, le=Decimal(SQLITE_INTEGER_MAX).scaleb(-2), decimal_places=2)
+    Decimal,
+    Field(ge=0, le=Decimal(SQLITE_INTEGER_MAX).scaleb(-2), decimal_places=2),
+    BeforeValidator(validate_price_input, json_schema_input_type=str | int),
 ]
 
 
