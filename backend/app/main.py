@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .db import open_database
 from .routes.auth import router as auth_router
-from .security import require_admin, require_user
+from .schemas import ErrorResponse
+from .security import BEARER_CHALLENGE_HEADERS, require_admin, require_user
 
 
 def create_app(
@@ -39,8 +40,22 @@ def create_app(
         errors = [{key: error[key] for key in ("loc", "msg", "type")} for error in exc.errors()]
         return JSONResponse(status_code=422, content={"detail": errors})
 
-    @app.get("/api/events", dependencies=[Depends(require_user)])
-    @app.post("/api/events", dependencies=[Depends(require_admin)])
+    event_responses = {
+        401: {
+            "model": ErrorResponse,
+            "description": "The bearer token is missing, invalid, or expired.",
+            "headers": BEARER_CHALLENGE_HEADERS,
+        },
+        501: {"model": ErrorResponse, "description": "Event management is not implemented yet."},
+    }
+
+    @app.get("/api/events", status_code=501, dependencies=[Depends(require_user)], responses=event_responses)
+    @app.post(
+        "/api/events",
+        status_code=501,
+        dependencies=[Depends(require_admin)],
+        responses={**event_responses, 403: {"model": ErrorResponse, "description": "Admin access is required."}},
+    )
     def not_implemented() -> None:
         raise HTTPException(status_code=501, detail="Not implemented")
 

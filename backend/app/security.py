@@ -11,6 +11,13 @@ from .models import User
 
 JWT_ALGORITHM = "HS256"
 TOKEN_LIFETIME = timedelta(minutes=30)
+BEARER_CHALLENGE = "Bearer"
+BEARER_CHALLENGE_HEADERS = {
+    "WWW-Authenticate": {
+        "description": "Bearer authentication challenge.",
+        "schema": {"type": "string", "example": BEARER_CHALLENGE},
+    }
+}
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -20,7 +27,7 @@ def create_access_token(user_id: int, jwt_secret: str) -> str:
 
 
 def unauthorized(detail: str = "A valid bearer token is required.") -> HTTPException:
-    return HTTPException(status_code=401, detail=detail, headers={"WWW-Authenticate": "Bearer"})
+    return HTTPException(status_code=401, detail=detail, headers={"WWW-Authenticate": BEARER_CHALLENGE})
 
 
 def require_user(

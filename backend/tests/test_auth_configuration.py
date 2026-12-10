@@ -66,6 +66,31 @@ def test_app_requires_a_configured_jwt_secret(database_path, monkeypatch, secret
 
 
 @pytest.mark.parametrize(
+    ("method", "path", "status_code"),
+    [
+        ("post", "/api/auth/register", "409"),
+        ("post", "/api/auth/login", "401"),
+        ("get", "/api/events", "401"),
+        ("post", "/api/events", "401"),
+        ("post", "/api/events", "403"),
+    ],
+)
+def test_openapi_documents_auth_errors(database_path, method, path, status_code):
+    with TestClient(create_app()) as client:
+        schema = client.get("/openapi.json").json()
+
+    responses = schema["paths"][path][method]["responses"]
+    assert status_code in responses
+    response = responses[status_code]
+    assert response["description"]
+    response_schema = response["content"]["application/json"]["schema"]
+    name = response_schema["$ref"].rsplit("/", 1)[-1]
+    assert schema["components"]["schemas"][name]["properties"]["detail"]["type"] == "string"
+    if status_code == "401":
+        assert "WWW-Authenticate" in response["headers"]
+
+
+@pytest.mark.parametrize(
     ("password", "extra_fields"),
     [("too-short", {}), (PASSWORD, {"is_admin": True})],
     ids=["short-password", "admin-field"],
