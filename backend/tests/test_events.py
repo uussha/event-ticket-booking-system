@@ -218,6 +218,8 @@ def test_create_requires_every_event_field(client, headers, event_data, session_
         pytest.param("category", " ", id="blank-category"),
         pytest.param("starts_at", "not-a-date", id="invalid-date"),
         pytest.param("starts_at", "2099-06-01T18:00:00", id="missing-time-zone"),
+        pytest.param("starts_at", "0001-01-01T00:00:00+01:00", id="before-utc-range"),
+        pytest.param("starts_at", "9999-12-31T23:59:59-01:00", id="after-utc-range"),
         pytest.param("ticket_price", "-0.01", id="negative-price"),
         pytest.param("ticket_price", "19.999", id="fractional-cent"),
         pytest.param("seats_available", -1, id="negative-seats"),
@@ -515,6 +517,19 @@ def test_search_rejects_inverted_ranges(client, headers, future_start, bounds):
     }
 
     response = client.get("/api/events/search", params=ranges[bounds], headers=headers["customer"])
+
+    assert response.status_code == 422, response.text
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("date_from", "0001-01-01T00:00:00+01:00"),
+        ("date_to", "9999-12-31T23:59:59-01:00"),
+    ],
+)
+def test_search_rejects_timestamps_outside_the_utc_range(client, headers, field, value):
+    response = client.get("/api/events/search", params={field: value}, headers=headers["customer"])
 
     assert response.status_code == 422, response.text
 

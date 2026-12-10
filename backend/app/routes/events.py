@@ -31,8 +31,8 @@ CONFLICT_RESPONSE = {409: {"model": ErrorResponse, "description": "An event with
 EventId = Annotated[int, Path(gt=0, le=SQLITE_INTEGER_MAX)]
 
 
-def sqlite_time(value: datetime) -> datetime:
-    return value.astimezone(UTC).replace(tzinfo=None)
+def sqlite_time(utc_value: datetime) -> datetime:
+    return utc_value.replace(tzinfo=None)
 
 
 def price_in_cents(price: Decimal) -> int:

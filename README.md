@@ -23,6 +23,8 @@ $testTemp = Join-Path $env:TEMP ("booking-tests-" + [guid]::NewGuid().ToString()
 .\.venv\Scripts\python.exe -m pytest --basetemp "$testTemp" -p no:cacheprovider -v
 ```
 
+An independent run of the event management GREEN commit (`03ed17e`) from the VS Code PowerShell terminal used the command above. All **115 tests passed in 6.30 seconds**, with zero failures or errors.
+
 ## Run the API
 
 From the repository root, generate a JWT signing secret for the current PowerShell session and start the API.

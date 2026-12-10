@@ -1,7 +1,9 @@
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Self
 
 from pydantic import (
+    AfterValidator,
     AwareDatetime,
     BaseModel,
     ConfigDict,
@@ -49,6 +51,16 @@ TicketPrice = Annotated[
 ]
 
 
+def normalize_utc(value: datetime) -> datetime:
+    try:
+        return value.astimezone(UTC)
+    except OverflowError as exc:
+        raise ValueError("Date and time must fit in the supported UTC range.") from exc
+
+
+UTCDateTime = Annotated[AwareDatetime, AfterValidator(normalize_utc)]
+
+
 class EventDetails(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -56,7 +68,7 @@ class EventDetails(BaseModel):
     name: EventText
     venue: EventText
     category: EventText
-    starts_at: AwareDatetime
+    starts_at: UTCDateTime
     ticket_price: TicketPrice
     seats_available: int = Field(strict=True, ge=0, le=SQLITE_INTEGER_MAX)
 
@@ -71,8 +83,8 @@ class EventSearch(BaseModel):
     name: EventText | None = None
     venue: EventText | None = None
     category: EventText | None = None
-    date_from: AwareDatetime | None = None
-    date_to: AwareDatetime | None = None
+    date_from: UTCDateTime | None = None
+    date_to: UTCDateTime | None = None
     min_price: TicketPrice | None = None
     max_price: TicketPrice | None = None
 
