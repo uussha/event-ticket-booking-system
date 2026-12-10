@@ -49,12 +49,38 @@ def create_app(
         501: {"model": ErrorResponse, "description": "Event management is not implemented yet."},
     }
 
+    admin_event_responses = {
+        **event_responses,
+        403: {"model": ErrorResponse, "description": "Admin access is required."},
+    }
+
     @app.get("/api/events", status_code=501, dependencies=[Depends(require_user)], responses=event_responses)
+    @app.get(
+        "/api/events/search", status_code=501, dependencies=[Depends(require_user)], responses=event_responses
+    )
     @app.post(
         "/api/events",
         status_code=501,
         dependencies=[Depends(require_admin)],
-        responses={**event_responses, 403: {"model": ErrorResponse, "description": "Admin access is required."}},
+        responses=admin_event_responses,
+    )
+    @app.put(
+        "/api/events/{event_id}",
+        status_code=501,
+        dependencies=[Depends(require_admin)],
+        responses=admin_event_responses,
+    )
+    @app.delete(
+        "/api/events/{event_id}",
+        status_code=501,
+        dependencies=[Depends(require_admin)],
+        responses=admin_event_responses,
+    )
+    @app.post(
+        "/api/events/{event_id}/add-seats",
+        status_code=501,
+        dependencies=[Depends(require_admin)],
+        responses=admin_event_responses,
     )
     def not_implemented() -> None:
         raise HTTPException(status_code=501, detail="Not implemented")
