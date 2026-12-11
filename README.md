@@ -199,3 +199,7 @@ Before submission, I will include every ChatGPT and Codex session used for the a
 ### Git Author Attribution Correction
 
 During final submission verification, I discovered that my local Git configuration was using my friend's name and email. I corrected the author and committer metadata to reflect my own GitHub identity. This correction preserved the original development dates, code changes, commit messages, TDD sequence, and AI co-authorship trailers. Only the identity metadata and resulting commit hashes changed.
+
+### AI Co-author Attribution Note
+
+The assessment specifies `AI@users.noreply.github.com` for AI co-authorship. GitHub appears to associate this email with the existing account @ai (Andrey Sitnik). He has not participated in the development of this project. The actual AI tools used were ChatGPT and OpenAI Codex.
