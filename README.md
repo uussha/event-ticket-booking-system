@@ -195,3 +195,7 @@ These screenshots were captured during manual testing.
 AI helped me break the work into manageable steps and use TDD to implement and fix features. I independently ran the automated tests and build, manually tested the customer and admin workflows, checked the responsive layout in Chrome, and made decisions to keep the project simple and focused on the requirements.
 
 Before submission, I will include every ChatGPT and Codex session used for the assessment in [`prompts/`](prompts/) as an original export, an original saved file, or a public share link. On this Windows setup, Codex saves threads as `rollout-*.jsonl` files under `%USERPROFILE%\.codex\sessions`. If a tool cannot export or store history, the assessment calls for a complete copy of the conversation in `prompts/` with the tool identified. The assessment permits redacting credentials, personal information, and local file paths.
+
+### Git Author Attribution Correction
+
+During final submission verification, I discovered that my local Git configuration was using my friend's name and email. I corrected the author and committer metadata to reflect my own GitHub identity. This correction preserved the original development dates, code changes, commit messages, TDD sequence, and AI co-authorship trailers. Only the identity metadata and resulting commit hashes changed.
